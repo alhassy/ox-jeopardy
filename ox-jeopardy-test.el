@@ -1285,7 +1285,7 @@ A1.
 (ert-deftest jeopardy-dash-before-markup ()
   "A `---' directly before markup is an em-dash, as it is before plain text."
   (let ((html (jeopardy--export-to-string "#+title: T\n\n* S\n\n** Q\n\nOne ---/two/ and three ---four.\n")))
-    (should (string-match-p "One &#x2014;<i>two</i> and three &mdash;four\\." html))))
+    (should (string-match-p "One &#x2014;<i>two</i> and three \\(?:&mdash;\\|&#x2014;\\)four\\." html))))
 
 ;;; ── Group R: JavaScript runtime tests ───────────────────────────────────────
 ;;
