@@ -398,8 +398,9 @@ al-Mahdi (peace be upon him) — covering his identity, family resemblances
 to earlier prophets, significant places, supplications, and advanced
 traditions.  Export it with ~C-c C-e j o~ to play it locally.
 
-The game was originally authored on [[https://jeopardylabs.com][JeopardyLabs]] and is playable live at:
-https://jeopardylabs.com/play/al-mahdi-the-final-living-imam
+The game is live in two places:
++ [[https://alhassy.com/al-mahdi-the-final-living-imam][alhassy.com]] ---made from that very file, with ~ox-jeopardy~
++ [[https://jeopardylabs.com/play/al-mahdi-the-final-living-imam][JeopardyLabs]] ---where it was originally authored
 
 * Acknowledgements & Inspiration
 
