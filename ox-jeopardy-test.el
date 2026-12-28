@@ -1282,6 +1282,11 @@ A1.
   (let ((html (jeopardy--export-to-string "#+title: T\n\n* S\n\n** Q\n\nA.\n")))
     (should (string-search "With answers" html))))
 
+(ert-deftest jeopardy-dash-before-markup ()
+  "A `---' directly before markup is an em-dash, as it is before plain text."
+  (let ((html (jeopardy--export-to-string "#+title: T\n\n* S\n\n** Q\n\nOne ---/two/ and three ---four.\n")))
+    (should (string-match-p "One &#x2014;<i>two</i> and three &mdash;four\\." html))))
+
 ;;; ── Group R: JavaScript runtime tests ───────────────────────────────────────
 ;;
 ;; Shells out to `node ox-jeopardy-tests.js' and fails the ERT test if any JS test fails.

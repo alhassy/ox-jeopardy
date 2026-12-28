@@ -187,6 +187,13 @@ Override per-file with #+JEOPARDY_CYCLE_THEMES: (space-separated theme names)."
 ;;; -----------------------------------------------------------------------
 
 ;;;###autoload
+(defun org-jeopardy--dash-before-markup (text _backend info)
+  "Return TEXT with a final `---' as an em-dash.
+Org only converts one that more plain text follows; so not, say, that of `---/italics/'."
+  (if (plist-get info :with-special-strings)
+      (replace-regexp-in-string "\\(\\`\\|[^-]\\)---\\'" "\\1&#x2014;" text)
+    text))
+
 (org-export-define-derived-backend 'jeopardy 'html
   :menu-entry
   '(?j "Export to Jeopardy HTML"
@@ -194,6 +201,7 @@ Override per-file with #+JEOPARDY_CYCLE_THEMES: (space-separated theme names)."
         (?o "To file & open" org-jeopardy-export-and-open)))
   :translate-alist
   '((template . org-jeopardy--template))
+  :filters-alist '((:filter-plain-text . org-jeopardy--dash-before-markup))
   :options-alist
   '((:jeopardy-theme         "JEOPARDY_THEME"           nil org-jeopardy-theme            t)
     (:jeopardy-font-family   "JEOPARDY_FONT_FAMILY"     nil org-jeopardy-font-family      t)
