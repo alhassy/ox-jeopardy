@@ -1,0 +1,685 @@
+/* ox-jeopardy.css --- Visual styling for ox-jeopardy HTML boards
+ *
+ * Copyright (C) 2026 Musa Al-hassy <alhassy@gmail.com>
+ * URL: https://github.com/alhassy/ox-jeopardy
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is read by ox-jeopardy.el at byte-compile time and inlined
+ * verbatim into every exported HTML board ---making each board completely
+ * self-contained, with no CDN calls, no external stylesheets, no server.
+ *
+ * Before this body, the exporter prepends two generated blocks:
+ *
+ *   :root { ... }          — theme palette (all --jeopardy-* custom props)
+ *                            plus --jeopardy-font-family.  Overridden at
+ *                            runtime by applyTheme() in ox-jeopardy.js.
+ *
+ *   .grid-cell:focus { }   — board-specific focus ring, derived from the
+ *                            active theme's accent colour.
+ *
+ * Layout overview (top → bottom):
+ *
+ *   #game-header     title bar (game name + theme toggle)
+ *   #game-preamble   optional prose below the title
+ *   .grid            the Jeopardy board (categories + clue cells)
+ *   #teams           scoreboard footer (team tiles + control buttons)
+ *
+ * All colours are threaded through CSS custom properties so that
+ * applyTheme() can swap the entire palette in one DOM write per variable.
+ * No colour literals appear outside the generated :root block. */
+
+/* ── Reset ─────────────────────────────────────────────────────────────── */
+
+/* Make every element include padding and border in its declared size
+   (the default box-sizing:"content-box" is notoriously counterintuitive).
+   Also wipe browser-default margins and padding everywhere. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Full-height page using the active theme's background and text colours. */
+html,
+body {
+  height: 100%;
+  font-family: var(--jeopardy-font-family);
+  background: var(--jeopardy-bg);
+  color: var(--jeopardy-text);
+}
+
+/* ── Grid ───────────────────────────────────────────────────────────────── */
+
+/* #gameplay is the outermost container: a vertical stack that fills the
+   full viewport height.  Its children (header, preamble, grid, footer)
+   divide the space between them. */
+#gameplay {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* .grid fills whatever vertical space the header and footer leave behind.
+   It is itself a vertical stack of rows. */
+.grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border: 3px solid var(--jeopardy-border);
+}
+
+/* Each row is a horizontal flex container.  All rows share vertical space
+   equally (flex: 1), separated by horizontal borders. */
+.grid-row {
+  display: flex;
+  flex: 1;
+  border-bottom: 3px solid var(--jeopardy-border);
+}
+.grid-row:last-child {
+  border-bottom: none;
+}
+
+/* Each cell fills its column equally (flex: 1) and centres its content.
+   overflow:clip (not hidden) keeps very long clue text from breaking the
+   layout while leaving the injected :focus ring unclipped ---overflow:hidden
+   would also clip an inset box-shadow focus ring on Chrome/Safari, silently
+   breaking keyboard navigation (WCAG 2.4.7).  clip is supported in all
+   evergreen browsers; it differs from hidden in that it does not create a
+   new scroll container, so no focus-ring side-effects. */
+.grid-cell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 3px solid var(--jeopardy-border);
+  cursor: pointer;
+  position: relative;
+  text-align: center;
+  overflow: clip;
+}
+.grid-cell:last-child {
+  border-right: none;
+}
+
+/* Category header row ── */
+
+/* The top row shows category names: no pointer cursor (not clickable). */
+.grid-row-cats .grid-cell {
+  background: var(--jeopardy-bg);
+  cursor: default;
+}
+.cat-cell {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 6px;
+  line-height: 1.2;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* clamp(min, preferred, max) scales the font with the viewport width (vw)
+   but never goes below 1 rem or above 2 rem.  2.6vw fits a long two-word
+   title on two lines without ever splitting mid-word. */
+.cell-inner.cat-cell {
+  font-size: clamp(1rem, 2.6vw, 2rem);
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  max-width: 100%;
+}
+
+/* Point-value cells ── */
+
+/* Full-size flex cell so the point number is perfectly centred. */
+.cell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cell.points {
+  background: var(--jeopardy-bg);
+}
+
+/* The point number itself: large, gold-coloured, with a drop shadow for
+   legibility on dark backgrounds. */
+.cell-inner {
+  font-size: clamp(1rem, 3vw, 2.8rem);
+  color: var(--jeopardy-accent);
+  font-weight: 900;
+  text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* Answered / empty cells ── */
+
+/* .answered-card = already answered.  We keep cursor:pointer so hosts can
+   reopen a cell to re-read the clue, but we dim the point number. */
+.grid-cell.answered-card {
+  cursor: pointer;
+}
+.grid-cell.answered-card .cell-inner {
+  color: rgba(255, 255, 255, 0.25);
+  text-shadow: none;
+}
+
+/* .empty cells are structural placeholders (no clue assigned to them). */
+.grid-cell.empty {
+  cursor: default;
+  background: var(--jeopardy-bg-empty);
+}
+
+/* Small italic note shown at the top of the modal when the cell was already
+   answered before this reopening. */
+.already-answered-banner {
+  text-align: center;
+  opacity: 0.6;
+  font-style: italic;
+  margin-bottom: 0.5em;
+}
+
+/* The clue (.front.answer) and response (.back.question) divs live inside
+   each .grid-cell but are invisible on the board.  showModal() clones them
+   into the modal overlay and toggles display there. */
+.front.answer,
+.back.question {
+  display: none;
+}
+
+/* ── Modal ──────────────────────────────────────────────────────────────── */
+
+/* Full-screen overlay, layered above the board (z-index 100).
+   Starts hidden (display:none); showModal() flips it to display:flex.
+   No transition declared: toggling via display is non-interpolatable, so
+   any transition: transform/opacity here is permanently dead code. */
+/* #options shares the same full-screen fixed-position scaffold, just with a
+   dark backdrop and a higher z-index (200) for the menu dialog on top. */
+.modal-wrapper,
+#options {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.modal-wrapper {
+  background: var(--jeopardy-bg);
+  border: 3px solid var(--jeopardy-border);
+  flex-direction: column;
+  z-index: 100;
+}
+#options {
+  background: rgba(0, 0, 0, 0.85);
+  z-index: 200;
+}
+.modal-wrapper.expanded {
+  display: flex;
+}
+#options.visible {
+  display: flex;
+}
+
+/* Slim top bar with "Home" and "Reveal Response" buttons + the clue title. */
+#modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--jeopardy-bg-dark);
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--jeopardy-border);
+  flex-shrink: 0;
+}
+#modal-header button,
+#modal-header [role="button"] {
+  background: var(--jeopardy-modal-btn-bg);
+  border: 2px solid var(--jeopardy-border);
+  color: var(--jeopardy-text);
+  cursor: pointer;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  border-radius: 4px;
+  user-select: none;
+}
+#modal-header button:hover,
+#modal-header [role="button"]:hover {
+  background: var(--jeopardy-modal-btn-hover);
+}
+
+/* Title text: "Category for NNN" — centred between the two buttons. */
+#question-title {
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+  flex: 1;
+  padding: 0 12px;
+}
+
+/* Scrollable body area that holds the clue (and later the response). */
+.modal-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Inner content area: constrained to 900 px so very wide screens don't
+   produce uncomfortably long text lines. */
+.modal-inner {
+  padding: 24px;
+  width: 100%;
+  max-width: 900px;
+  font-size: clamp(1rem, 2.5vw, 2rem);
+  line-height: 1.5;
+  text-align: center;
+}
+.modal-inner p {
+  margin: 0.5em 0;
+}
+
+/* Response (.question) shown in the accent colour, separated by a rule.
+   The separator uses --jeopardy-border (set per-theme) so it stays visible
+   on both dark and light themes.  The old rgba(255,255,255,0.3) literal
+   was invisible against light backgrounds. */
+.modal-inner .question {
+  color: var(--jeopardy-accent);
+  margin-top: 1.5em;
+  border-top: 2px solid var(--jeopardy-border);
+  padding-top: 1em;
+}
+
+/* ── Game header (title bar) ─────────────────────────────────────────────── */
+
+/* Slim bar across the top: the game title centred, theme-toggle to the right. */
+#game-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--jeopardy-bg-dark);
+  border-bottom: 3px solid var(--jeopardy-border);
+  padding: 6px 16px;
+  flex-shrink: 0;
+}
+
+/* Shared typographic style: both the board title and the print-view title
+   use the same bold-uppercased-letter-spaced treatment. */
+#game-header h1,
+#print-view h1 {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#game-header h1 {
+  font-size: clamp(1rem, 3vw, 2rem);
+  color: var(--jeopardy-accent);
+  text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.8);
+  margin: 0;
+}
+
+/* ── Preamble prose (below title bar, above grid) ────────────────────────── */
+
+/* Optional introductory text block.  Only present if the Org document
+   has prose before the first category heading. */
+#game-preamble {
+  background: var(--jeopardy-bg-dark);
+  border-bottom: 2px solid var(--jeopardy-border);
+  padding: 8px 20px;
+  flex-shrink: 0;
+  font-size: clamp(0.75rem, 1.5vw, 1rem);
+  line-height: 1.5;
+  color: var(--jeopardy-text);
+  text-align: center;
+}
+#game-preamble p {
+  margin: 0.25em 0;
+}
+
+/* ── Teams footer ────────────────────────────────────────────────────────── */
+
+/* Horizontal strip at the bottom: team tiles + control buttons. */
+#teams {
+  display: flex;
+  align-items: stretch;
+  background: var(--jeopardy-bg-dark);
+  border-top: 3px solid var(--jeopardy-border);
+  padding: 4px 8px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* One tile per team: name above score above +/- buttons. */
+.team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--jeopardy-bg);
+  border: 2px solid var(--jeopardy-border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  min-width: 80px;
+  position: relative;
+}
+/* Team name is editable in-place (contenteditable); focus shows a dashed ring. */
+.team .name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  cursor: text;
+}
+.team .name:focus {
+  outline: 1px dashed rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+}
+
+/* Score: large, gold, also editable directly. */
+.team .points {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--jeopardy-accent);
+  text-align: center;
+  outline: none;
+  min-width: 2ch;
+}
+
+/* +/- (or ↑/↓ when the team is active) buttons side by side. */
+.team .pointer {
+  display: flex;
+  gap: 6px;
+}
+.team .pointer span {
+  cursor: pointer;
+  font-size: 1.1rem;
+  background: none;
+  border: none;
+  color: var(--jeopardy-text);
+  padding: 0 4px;
+  user-select: none;
+}
+
+/* "Menu", "Hide ▾", "Share", and theme-toggle buttons in the footer share
+   the same pill style. */
+.menu-picker,
+.hide-footer-btn,
+.share-btn,
+.theme-toggle-btn {
+  background: var(--jeopardy-bg-dark);
+  border: 2px solid var(--jeopardy-border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: var(--jeopardy-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+.menu-picker,
+.hide-footer-btn,
+.share-btn {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.theme-toggle-btn {
+  font-size: 1.1rem;
+}
+.hide-footer-btn {
+  margin-left: 8px;
+}
+.share-btn:hover,
+.theme-toggle-btn:hover {
+  background: var(--jeopardy-modal-btn-hover);
+}
+
+/* Optional prose note rendered to the right of all team tiles. */
+#game-footer-note {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--jeopardy-text);
+  padding: 2px 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 30%;
+}
+#game-footer-note p {
+  margin: 0;
+}
+
+/* Collapsed footer: hide every child except the "Show ▴" button, which
+   becomes a slim tab the host can click to bring the footer back. */
+#teams.collapsed {
+  padding: 0;
+  border-top: 2px solid rgba(255, 255, 255, 0.4);
+}
+#teams.collapsed > *:not(.hide-footer-btn) {
+  display: none !important;
+}
+#teams.collapsed .hide-footer-btn {
+  margin: 0 0 0 auto;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+}
+
+/* ── Options / menu dialog ──────────────────────────────────────────────── */
+
+/* Centred card inside the backdrop. */
+.modal {
+  background: var(--jeopardy-bg);
+  border: 3px solid var(--jeopardy-border);
+  border-radius: 8px;
+  padding: 32px;
+  text-align: center;
+  min-width: 300px;
+}
+.modal h1 {
+  font-size: 1.8rem;
+  margin-bottom: 20px;
+}
+
+/* Team-count dropdown and action buttons. */
+#team-chooser {
+  font-size: 1rem;
+  padding: 6px;
+  border-radius: 4px;
+}
+#submit {
+  margin-left: 8px;
+  padding: 7px 20px;
+  font-size: 1rem;
+  font-weight: 700;
+  background: var(--jeopardy-accent);
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#re-init {
+  margin-left: 8px;
+  padding: 7px 16px;
+  font-size: 1rem;
+  background: #333;
+  color: #fff;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Print button row ── */
+
+/* Lives below the team-chooser row inside the menu dialog. */
+#print-btn-wrapper {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#print-btn {
+  padding: 6px 18px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  background: var(--jeopardy-modal-btn-bg);
+  color: var(--jeopardy-text);
+  border: 2px solid var(--jeopardy-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#print-btn:hover {
+  background: var(--jeopardy-modal-btn-hover);
+}
+#print-with-answers-label {
+  font-size: 0.85rem;
+  color: var(--jeopardy-text);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+/* accent-color tints the native checkbox chrome to the theme's gold/accent
+   so it's visible on dark backgrounds; without it the UA-default checkbox
+   can vanish against a dark modal background. */
+#print-with-answers {
+  cursor: pointer;
+  accent-color: var(--jeopardy-accent);
+}
+
+/* Keyboard shortcut hint chips shown in button labels (e.g. ⬜ Space).
+   We use --jeopardy-border for the outline and a faint tint of the accent
+   colour for the fill so both survive light and dark themes.  The old
+   rgba(255,255,255,0.15/0.4) literals were invisible on light backgrounds. */
+kbd {
+  background: color-mix(in srgb, var(--jeopardy-accent) 12%, transparent);
+  border: 1px solid var(--jeopardy-border);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 0.8em;
+}
+
+/* ── Print view ─────────────────────────────────────────────────────────── */
+
+/* #print-view is invisible on screen at all times.  The @media print block
+   below flips this: it hides the interactive board (#gameplay, #options)
+   and reveals #print-view instead, so the browser prints the table layout
+   rather than a screenshot of the game board. */
+#print-view {
+  display: none;
+}
+
+#print-view h1 {
+  font-size: 1.4rem;
+  text-align: center;
+  margin-bottom: 0.6em;
+  color: var(--jeopardy-accent);
+}
+
+/* color: inherit here instead of var(--jeopardy-text) so the @media print
+   block's `#print-view { color: #000 }` (specificity 1-0-0) wins over this
+   rule (specificity 1-1-1) on paper.  On screen it still inherits correctly
+   from the theme via html/body. */
+#print-view p.print-preamble {
+  font-size: 0.85rem;
+  text-align: center;
+  margin-bottom: 1em;
+  color: inherit;
+}
+
+/* One <div class="print-category"> per category, kept together on the page
+   (break-inside:avoid tells the browser not to split a section across pages). */
+.print-category {
+  margin-bottom: 1.6em;
+  break-inside: avoid;
+}
+
+.print-category h2 {
+  font-size: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 8px;
+  background: var(--jeopardy-bg-dark);
+  color: var(--jeopardy-accent);
+  border: 2px solid var(--jeopardy-border);
+  border-bottom: none;
+}
+
+/* Table inside each category section: [points | clue | response?] rows. */
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.print-table th,
+.print-table td {
+  border: 1px solid var(--jeopardy-border);
+  padding: 5px 8px;
+  vertical-align: top;
+}
+/* Point-value header cell — narrow, centred. */
+.print-table th {
+  background: var(--jeopardy-bg-dark);
+  color: var(--jeopardy-text);
+  font-weight: 700;
+  text-align: center;
+  width: 3.5em;
+}
+.print-table td.print-clue {
+  color: var(--jeopardy-text);
+}
+/* Response in accent colour + italics to visually distinguish from clue. */
+.print-table td.print-response {
+  color: var(--jeopardy-accent);
+  font-style: italic;
+}
+
+/* When the browser prints: hide the game, show the print layout,
+   and switch to black-on-white so the page looks good on paper. */
+@media print {
+  #gameplay,
+  #options {
+    display: none !important;
+  }
+  #print-view {
+    display: block !important;
+    background: #fff;
+    color: #000;
+    padding: 1cm;
+    font-family: sans-serif;
+  }
+  #print-view h1,
+  .print-category h2 {
+    color: #000;
+    background: #eee;
+  }
+  .print-category h2 {
+    border-color: #999;
+  }
+  .print-table th,
+  .print-table td {
+    border-color: #999;
+  }
+  .print-table th {
+    background: #eee;
+    color: #000;
+  }
+  .print-table td.print-clue {
+    color: #000;
+  }
+  .print-table td.print-response {
+    color: #555;
+  }
+}
+
+/* Local Variables:                                                   */
+/* format-all-formatters: (("CSS" prettier))                         */
+/* eval: (add-hook 'before-save-hook #'format-all-buffer nil t)      */
+/* End:                                                               */

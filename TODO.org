@@ -1,0 +1,5 @@
+1. Ensure pkg is melpa ready
+
+2. Actually use the pkg in ~/blog
+
+3. Use ~/html.el to rewrite ox-jeopardy.el since it has a massive HTML string blob!

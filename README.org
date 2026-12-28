@@ -1,0 +1,421 @@
+#+title: ox-jeopardy :: Org-mode → Jeopardy HTML
+#+author: Musa Al-hassy
+#+options: toc:2 num:nil
+
+[[https://github.com/alhassy/ox-jeopardy/actions/workflows/ci.yml][https://github.com/alhassy/ox-jeopardy/actions/workflows/ci.yml/badge.svg]]
+
+An Org-mode export backend that turns a structured ~.org~ file into a
+self-contained, playable Jeopardy HTML page — no server, no CDN, no external
+dependencies.  Just open the generated ~.html~ file in any modern browser.
+
+* Installation
+
+Add the file to your ~load-path~:
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/ox-jeopardy")
+(require 'ox-jeopardy)
+#+end_src
+
+Or, if you use ~use-package~ with ~straight~:
+
+#+begin_src emacs-lisp
+(use-package ox-jeopardy
+  :straight (:host github :repo "alhassy/ox-jeopardy")
+  :after ox)
+#+end_src
+
+* Input format
+
+#+begin_src org
+,#+title: My Game Title
+
+,* Category Title
+
+,** Clue text shown to players :100:
+
+Correct response text (revealed after pressing Spacebar)
+
+,** Another clue :200:
+
+Another response
+#+end_src
+
+- ~#+title:~ → the game title shown in the header bar and browser tab
+- *Level-1 headlines* → column headers (categories)
+- *Level-2 headlines* → individual clue cells:
+  - headline title  = the "answer" (read aloud by the host; shown first)
+  - headline body   = the "question" (the correct response; revealed on demand)
+  - headline tag    = point value (~:100:~, ~:200:~, …)
+
+Empty level-1 headlines (no level-2 children) produce empty columns
+and are fine — useful as placeholders when you have not yet written all
+clues for a category.
+
+** Line breaks with ~\\~
+
+Use ~\\~ anywhere in a headline title to insert a line break in the rendered
+cell — mimicking the LaTeX convention.  Whitespace around ~\\~ is consumed.
+
+#+begin_src org
+,* Hist \\ Geo
+
+,* Duas \\ Ziyarats
+#+end_src
+
+Works for clue titles too:
+
+#+begin_src org
+,** What is the longest \\ river in the world? :200:
+
+The Nile.
+#+end_src
+
+** Long clues with ~use_body~
+
+When the clue text is too long to fit naturally in the headline, tag the
+headline ~:use_body:~ and put everything in the body, split by a ~---~
+horizontal rule:
+
+#+begin_src org
+,** short label :300:use_body:
+
+Full long clue text goes here,
+spanning as many lines as needed.
+
+# Org comment lines (starting with #) are stripped from the output.
+---
+
+The correct response goes here.
+#+end_src
+
+The headline title is ignored in ~use_body~ mode — it is only there for
+navigation inside Emacs.
+
+** Extra header and footer prose
+
+Free-form content placed /after/ ~#+title:~ but /before/ the first category
+headline is automatically shown in a slim bar between the title bar and the
+game grid:
+
+#+begin_src org
+,#+title: Imam Mahdi (a.s)
+
+Hosted by the Islamic Education Committee — 15 Sha'ban 1446.
+
+,* General Information
+...
+#+end_src
+
+Similarly, a top-level ~* footer~ headline (case-insensitive) contributes
+prose to the teams bar at the bottom:
+
+#+begin_src org
+,* footer
+
+Prepared with [[https://github.com/alhassy/ox-jeopardy][ox-jeopardy]].
+#+end_src
+
+The ~* footer~ headline is excluded from the game grid automatically.
+
+Both regions also accept explicit ~#+JEOPARDY_HEADER:~ / ~#+JEOPARDY_FOOTER:~
+keywords (and matching ~defcustom~ globals).  When a keyword is present it
+takes precedence over the auto-detected prose:
+
+#+begin_src org
+,#+JEOPARDY_HEADER: <em>Round 1 of 3</em>
+,#+JEOPARDY_FOOTER: Questions by Shaykh Ali &amp; team.
+#+end_src
+
+** Footer layout and the theme-toggle button
+
+The order of elements in the teams bar is governed by ~org-jeopardy-footer-layout~,
+a list of symbols:
+
+| Symbol          | What it renders                                          |
+|-----------------+----------------------------------------------------------|
+| ~menu-button~     | The Menu button that re-opens the start dialog           |
+| ~teams~           | The team score tiles                                     |
+| ~footer-note~     | The prose from ~#+JEOPARDY_FOOTER:~ / ~* footer~            |
+| ~theme-toggle~    | A button that cycles through the colour themes at runtime |
+| ~hide-button~     | A Hide/Show tab that collapses the footer                |
+
+Setting the list to ~nil~ (or ~'()~) suppresses the footer entirely.
+
+The ~theme-toggle~ button cycles through the themes listed in
+~org-jeopardy-cycle-themes~ (default: ~classic → dark → light → …~).  Each theme
+displays its own icon; the three built-ins are:
+
+| Theme     | Icon |
+|-----------+------|
+| ~classic~   | ⭐   |
+| ~dark~      | 🌙   |
+| ~light~     | ☀️   |
+
+The active theme choice is persisted in ~localStorage~ so it survives a page
+refresh.  ox-jeopardy emits a warning at export time if two themes in the cycle
+list share the same icon (the export still succeeds — duplicate icons are just
+visually ambiguous).
+
+#+begin_src org
+,#+JEOPARDY_FOOTER_LAYOUT: menu-button teams footer-note theme-toggle hide-button
+,#+JEOPARDY_CYCLE_THEMES: dark light
+#+end_src
+
+The second line restricts cycling to dark and light only, excluding classic.
+
+*** Adding a custom theme
+
+All theme data lives in the ~org-jeopardy-themes~ alist — one entry per theme,
+each a flat plist with ~:icon~ and the nine colour keys.  Push a new entry in
+your Emacs config and it is immediately available at export time:
+
+#+begin_src emacs-lisp
+(push '("forest" . (:icon "🌿"
+                    :bg               "#1b3a1b"  ; dark forest green
+                    :bg-dark          "#0f240f"  ; very dark green
+                    :bg-answered      "#243824"  ; dark olive green
+                    :bg-empty         "#162a16"  ; darkest green
+                    :accent           "#7ec850"  ; lime green
+                    :text             "#e8ffe8"  ; near-white mint
+                    :modal-btn-bg     "#2a5c2a"  ; mid forest green
+                    :modal-btn-hover  "#3a7c3a"  ; lighter forest green
+                    :border           "#7ec850")) ; lime green
+      org-jeopardy-themes)
+#+end_src
+
+Then reference it in your board:
+
+#+begin_src org
+,#+JEOPARDY_THEME:        forest
+,#+JEOPARDY_CYCLE_THEMES: classic forest dark
+#+end_src
+
+The theme is fully self-contained: its colours drive the CSS custom properties,
+its icon is baked into ~THEME_ICONS~ in the generated page, and
+~:JEOPARDY_COLOR:~ column overrides blend with it automatically — no separate
+registration step required.
+
+*** Colour values — hex vs. Emacs/X11 names
+
+Every colour key in a theme (or a ~:JEOPARDY_COLOR:~ property) accepts either:
+
+- A hex string — ~"#1b3a1b"~, ~"#FFD700"~.  Any capitalisation is fine;
+  ox-jeopardy passes it through verbatim (no conversion needed since it is
+  already valid CSS).
+- An Emacs/X11 colour name — ~"gold"~, ~"white"~, ~"forest green"~, ~"gray20"~.
+  ox-jeopardy looks the name up in the X11 colour table and emits the
+  corresponding ~#rrggbb~ hex in the generated HTML.
+
+Not every colour has a named equivalent.  Custom greens like ~"#1b3a1b"~ or
+blues like ~"#040a9a"~ (deep cobalt) have no matching X11 name, so hex is the
+right choice there.  The X11 table covers familiar names — ~"gold"~ (~#ffd700~),
+~"orange"~ (~#ffa500~), ~"navy"~ (~#000080~), ~"white"~, ~"black"~, the ~"gray0"~
+… ~"gray100"~ scale, and several hundred more.
+
+~ox-jeopardy.el~ ships the interactive command ~upsert-color~ for exactly this
+workflow.  With point anywhere on an existing colour string — a hex literal or
+a quoted name, with or without a trailing ~; comment~ — it replaces the whole
+phrase in place.  With point elsewhere it inserts a fresh pair.  Invoke it with
+~M-x upsert-color~.
+
+While editing theme values, ~rainbow-mode~ renders each hex literal as a colour
+swatch inline — so ~#060CE9~ visibly appears royal-blue and ~#ffd700~ appears
+gold, without leaving Emacs.  Install it once:
+
+#+begin_src
+M-x package-install RET rainbow-mode
+#+end_src
+
+~ox-jeopardy.el~ ships with a ~Local Variables:~ block that activates it
+automatically whenever you open the file.
+
+* Usage
+
+With an ~.org~ file open:
+
+| Key / command                    | Effect                       |
+|----------------------------------+------------------------------|
+| ~C-c C-e j j~                      | Export to ~.html~ file         |
+| ~C-c C-e j o~                      | Export and open in browser   |
+| ~M-x org-jeopardy-export-to-html~  | Same as above, interactively |
+| ~M-x org-jeopardy-export-and-open~ | Export and open              |
+
+* Game controls (in the browser)
+
+| Action                  | How                                                            |
+|-------------------------+----------------------------------------------------------------|
+| Open a clue             | Click its point-value cell (or focus it and press Enter/Space) |
+| Reveal the response     | Press Spacebar (or click "Reveal Response")                    |
+| Dismiss                 | Press Escape or Spacebar (or click "Home")                     |
+| Adjust a team's score   | Click the team tile to activate it, then ↑ / ↓ arrow keys      |
+| Reset the game          | Menu → Reset                                                   |
+| Navigate the grid       | Arrow keys                                                     |
+| Print a reference sheet | Menu → 🖨 Print                                               |
+
+Answered cells are faded but remain clickable ---handy when a host needs to
+re-read a clue for reference.  The modal labels them /(Already answered)/ so there
+is no ambiguity about their status.
+
+The print button produces a tidy reference sheet: one table per category,
+listing every point value alongside its clue.  Tick *With answers* before printing
+to include the responses too ---useful for fact-checking during the game or
+distributing a take-home study sheet afterwards.  No projector?  No problem:
+Print before you leave, hand out the sheet, and run the game from paper.
+
+Game state (scores, answered cells) is persisted in ~localStorage~ so refreshing
+the page restores where you left off.
+
+* Customization
+
+There are three tiers of customization, in ascending specificity — each level
+overrides the one above it.
+
+** Tier 1 — Global defaults (~defcustom~)
+
+Browse and edit all knobs interactively:
+
+#+begin_src
+M-x customize-group RET org-export-jeopardy
+#+end_src
+
+Or set them in your Emacs config:
+
+#+begin_src emacs-lisp
+(setq org-jeopardy-theme          "dark")    ; "classic" | "dark" | "light"
+(setq org-jeopardy-font-family    "'Georgia', serif")
+(setq org-jeopardy-default-teams  3)         ; pre-selected in the start menu
+(setq org-jeopardy-max-teams      6)         ; highest option in the selector
+(setq org-jeopardy-point-step     100)       ; increment when no tag is present
+(setq org-jeopardy-home-label     "Home")    ; "close modal" button
+(setq org-jeopardy-reveal-label   "Reveal Response")  ; "reveal answer" button
+(setq org-jeopardy-header         "")        ; extra HTML above the grid
+(setq org-jeopardy-footer         "")        ; extra HTML in the teams bar
+;; Focus ring on the currently selected grid cell (any valid CSS declarations):
+(setq org-jeopardy-focus-style
+      "outline: 4px solid #ffffff; outline-offset: -4px; box-shadow: inset 0 0 0 4px #ffffff, 0 0 12px 4px rgba(255,255,255,0.6);")
+;; Themes cycled by the theme-toggle footer button (⭐ → 🌙 → ☀️ → …):
+(setq org-jeopardy-cycle-themes '("classic" "dark" "light"))
+#+end_src
+
+The ~org-jeopardy-point-step~ value is used when a clue carries no ~:100:~ tag and
+no ~:JEOPARDY_POINTS:~ property.  The first clue in a category gets ~1 × step~, the
+second ~2 × step~, and so on.
+
+*** Built-in themes
+
+| Theme     | Background    | Accent | Toggle icon |
+|-----------+---------------+--------+-------------|
+| ~classic~   | Jeopardy blue | Gold   | ⭐          |
+| ~dark~      | Near-black    | Amber  | 🌙          |
+| ~light~     | Off-white     | Navy   | ☀️          |
+
+Custom themes are registered by pushing entries into ~org-jeopardy-themes~ — see
+[[*Adding a custom theme]] for the full pattern.
+
+*** Focus ring
+
+~org-jeopardy-focus-style~ controls the CSS applied to the focused grid cell
+during keyboard navigation (arrow keys, Tab).  The default is a bright white
+inset outline with a soft outer glow — deliberately high-contrast so it reads
+clearly against all three built-in themes:
+
+#+begin_src emacs-lisp
+;; Default — visible white ring on any background:
+(setq org-jeopardy-focus-style
+      "outline: 4px solid #ffffff; outline-offset: -4px; box-shadow: inset 0 0 0 4px #ffffff, 0 0 12px 4px rgba(255,255,255,0.6);")
+
+;; Minimal — subtle dashed ring, less distracting on light themes:
+(setq org-jeopardy-focus-style "outline: 2px dashed gold; outline-offset: -2px;")
+
+;; Native — let the browser decide (usually a thin blue ring):
+(setq org-jeopardy-focus-style "")
+#+end_src
+
+** Tier 2 — Per-file keywords (~#+JEOPARDY_*:~)
+
+Any board can override the global defaults by adding file-level keywords:
+
+#+begin_src org
+,#+title:               Ramadan Quiz
+,#+JEOPARDY_THEME:      dark
+,#+JEOPARDY_FONT_FAMILY: 'Georgia', serif
+,#+JEOPARDY_DEFAULT_TEAMS: 2
+,#+JEOPARDY_MAX_TEAMS:  4
+,#+JEOPARDY_POINT_STEP: 200
+,#+JEOPARDY_HOME_LABEL: Back
+,#+JEOPARDY_REVEAL_LABEL: Show Answer
+,#+JEOPARDY_HEADER: <em>Round 1 of 3</em>
+,#+JEOPARDY_FOOTER: Questions by the Education Committee.
+,#+JEOPARDY_FOCUS_STYLE: outline: 3px dashed gold; outline-offset: -3px;
+,#+JEOPARDY_CYCLE_THEMES: dark light
+,#+JEOPARDY_FOOTER_LAYOUT: menu-button teams footer-note theme-toggle hide-button
+#+end_src
+
+All keywords are optional; any omitted key falls back to its ~defcustom~.
+
+** Tier 3 — Per-headline properties (~:PROPERTIES:~)
+
+Fine-tune individual categories or clues via property drawers.
+
+*** Per-category: ~:JEOPARDY_COLOR:~
+
+Overrides the column-header background for one category — useful for
+visual variety or accessibility contrast:
+
+#+begin_src org
+,* Quran
+:PROPERTIES:
+:JEOPARDY_COLOR: #1a5c1a
+:END:
+
+,** Which surah is the heart of the Quran? :100:
+
+Surah Yasin.
+#+end_src
+
+Any valid CSS colour string (~#rrggbb~, ~rgb(…)~, named colour) is accepted.
+
+*** Per-clue: ~:JEOPARDY_POINTS:~
+
+Alternative to the ~:100:~ tag syntax — handy when tags feel noisy:
+
+#+begin_src org
+,** What is the capital of France?
+:PROPERTIES:
+:JEOPARDY_POINTS: 400
+:END:
+
+Paris.
+#+end_src
+
+When both a numeric tag and ~:JEOPARDY_POINTS:~ are present, the tag wins.
+
+* Example
+
+~example/imam-mahdi.org~ is a full 5 × 5 board on the topic of Imam
+al-Mahdi (peace be upon him) — covering his identity, family resemblances
+to earlier prophets, significant places, supplications, and advanced
+traditions.  Export it with ~C-c C-e j o~ to play it locally.
+
+The game was originally authored on [[https://jeopardylabs.com][JeopardyLabs]] and is playable live at:
+https://jeopardylabs.com/play/al-mahdi-the-final-living-imam
+
+* Acknowledgements & Inspiration
+
+~ox-jeopardy~ is heavily inspired by [[https://jeopardylabs.com][JeopardyLabs]] — a wonderful website that lets
+anyone build and publish Jeopardy-style games on any topic, and then share them
+with the world.  Others can browse, play, and remix them freely.  The breadth of
+content people have created there is remarkable: there are boards on history,
+science, pop culture … and a genuinely impressive collection of Islamic ones
+([[https://jeopardylabs.com/browse/?q=fiqh][fiqh]], [[https://jeopardylabs.com/browse/?q=Quranic+vocabulary][Quranic vocabulary]], [[https://jeopardylabs.com/browse/?q=seerah][seerah]], [[https://jeopardylabs.com/browse/?q=the+shia+imams][the Imams]] — you name it).  If you want to
+play games without needing Emacs, or browse what others have made, JeopardyLabs
+is the place to go.
+
+~ox-jeopardy~ exists for the subset of us who live in Org-mode and want to author
+games the same way we write everything else — in plain text, with version
+control, offline, and with full control over the output.
+
+* Licence
+
+GPLv3 or later.  © 2026 Musa Al-hassy.

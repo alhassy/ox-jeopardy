@@ -1,0 +1,59 @@
+name: ox-jeopardy CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Emacs
+        uses: purcell/setup-emacs@v8.0
+        with:
+          version: 30.1
+
+      # snap.el is a local dependency (not on MELPA yet).
+      # We clone it next to the repo so the -L flag can reach it.
+      - name: Clone snap.el
+        run: git clone --depth 1 https://github.com/alhassy/snap.git ../snap
+
+      # snap.el requires it, and it's not on MELPA either.
+      - name: Clone fancy-C-x-C-e.el
+        run: git clone --depth 1 https://github.com/alhassy/fancy-C-x-C-e.git ../fancy-C-x-C-e
+
+      - name: Install s.el from MELPA
+        run: |
+          emacs --batch --eval '(progn
+            (require (quote package))
+            (add-to-list (quote package-archives)
+                         (quote ("melpa" . "https://melpa.org/packages/")))
+            (package-initialize)
+            (package-refresh-contents)
+            (package-install (quote s)))'
+
+      - name: Byte-compile
+        run: |
+          emacs --batch \
+            --eval '(package-initialize)' \
+            -L . \
+            -L ../snap \
+            -L ../fancy-C-x-C-e \
+            -f batch-byte-compile \
+            ox-jeopardy.el ox-jeopardy-test.el
+
+      - name: Run ERT tests
+        run: |
+          emacs --batch \
+            --eval '(package-initialize)' \
+            -L . \
+            -L ../snap \
+            -L ../fancy-C-x-C-e \
+            -l ox-jeopardy-test.el \
+            -f ert-run-tests-batch-and-exit
