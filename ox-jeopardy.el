@@ -264,6 +264,7 @@ Coerces strings via `string-to-number', numbers via `floor', anything else → 0
                   :text             "white"    ; white
                   :modal-btn-bg     "#1a1aff"  ; bright blue
                   :modal-btn-hover  "#3333ff"  ; lighter bright blue
+                  :start-bg         "gold"     ; pure gold
                   :border           "white"))  ; white
     ("dark"    . (:icon "🌙"
                   :bg               "gray5"    ; near-black
@@ -274,6 +275,7 @@ Coerces strings via `string-to-number', numbers via `floor', anything else → 0
                   :text             "white"    ; white
                   :modal-btn-bg     "gray20"   ; dark grey
                   :modal-btn-hover  "#555555"  ; medium grey
+                  :start-bg         "orange"   ; amber orange
                   :border           "#888888")) ; mid grey
     ("light"   . (:icon "☀️"
                   :bg               "gray94"   ; off-white
@@ -282,8 +284,9 @@ Coerces strings via `string-to-number', numbers via `floor', anything else → 0
                   :bg-empty         "gray88"   ; light grey
                   :accent           "#003087"  ; deep navy blue
                   :text             "#111111"  ; near-black
-                  :modal-btn-bg     "#003087"  ; deep navy blue
-                  :modal-btn-hover  "#0044bb"  ; medium blue
+                  :modal-btn-bg     "gray82"   ; neutral grey, since its text is near-black
+                  :modal-btn-hover  "gray72"   ; darker neutral grey
+                  :start-bg         "gray20"   ; charcoal
                   :border           "#003087"))) ; deep navy blue
   "Alist mapping theme name strings to flat plists of colour values and an icon.
 Type: (alist Theme-Name Theme-Plist).
@@ -298,6 +301,7 @@ Each entry has the form (NAME . PLIST) where PLIST contains:
   :text             — primary foreground colour
   :modal-btn-bg     — modal button background
   :modal-btn-hover  — modal button hover background
+  :start-bg         — Start button background; its text is in the :bg colour
   :border           — grid and widget border colour
 
 To add a custom theme, push a new entry before loading a board:
@@ -666,6 +670,14 @@ CAT-COLOR, when non-nil, tints a live cell's background 20% toward white."
           </div>"
             row col row col)))
 
+;; org-jeopardy--tint-style : Hex-Color → string
+(defun org-jeopardy--tint-style (hex)
+  "Return the style attribute of a category heading with background HEX.
+On a dark HEX the text is gold, lest a light theme's dark accent be unreadable."
+  (let ((rgb (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5))))
+    (format " style=\"background:%s%s\"" hex
+            (if (< (apply #'+ (cl-mapcar #'* '(0.299 0.587 0.114) rgb)) 128) ";--jeopardy-accent:gold" ""))))
+
 ;; org-jeopardy--cat-header-cell-html : Category-Plist → string
 (defun org-jeopardy--cat-header-cell-html (cat)
   "Emit the header cell HTML for one category CAT (a Category-Plist).
@@ -677,8 +689,7 @@ Applies the category's :color as a background when present."
 <div class=\"cell-inner cat-cell\" role=\"columnheader\">%s</div>\
 </div>\n      </div>"
      (if color
-         (format " style=\"background:%s\""
-                 (org-jeopardy--color-to-hex color))
+         (org-jeopardy--tint-style (org-jeopardy--color-to-hex color))
        "")
      (plist-get cat :title))))
 
@@ -894,7 +905,7 @@ Returns \"\" when LAYOUT is nil — no footer rendered at all."
                 ('share-button
                  "    <button class=\"share-btn\" id=\"share-btn\" aria-label=\"Share this game\">&#x1F517; Share</button>\n")
                 ('theme-toggle
-                 ;; Initial icon is ⭐ (classic); loadTheme() swaps it on boot.
+                 ;; ⭐ is a placeholder; loadTheme() swaps in the starting theme's icon on boot.
                  "    <button class=\"theme-toggle-btn\" id=\"theme-toggle\" aria-label=\"Cycle colour theme\" title=\"Cycle colour theme\">&#x2B50;</button>\n")
                 (_ nil)))
             layout)))

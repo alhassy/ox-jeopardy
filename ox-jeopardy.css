@@ -496,8 +496,8 @@ body {
   padding: 7px 20px;
   font-size: 1rem;
   font-weight: 700;
-  background: var(--jeopardy-accent);
-  color: #000;
+  background: var(--jeopardy-start-bg, var(--jeopardy-accent));
+  color: var(--jeopardy-bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;

@@ -1,5 +1,6 @@
 #+title: ٱلْمَهْدِيّ Al-Mahdi: The Final Living Imam
 #+JEOPARDY_FOOTER_LAYOUT: menu-button teams footer-note theme-toggle hide-button
+#+JEOPARDY_THEME: light
 
 A trivia game on the life, traditions, and legacy of Imam al-Mahdi (peace be upon him).
 

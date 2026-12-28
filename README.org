@@ -180,6 +180,7 @@ your Emacs config and it is immediately available at export time:
                     :text             "#e8ffe8"  ; near-white mint
                     :modal-btn-bg     "#2a5c2a"  ; mid forest green
                     :modal-btn-hover  "#3a7c3a"  ; lighter forest green
+                    :start-bg         "#7ec850"  ; lime green
                     :border           "#7ec850")) ; lime green
       org-jeopardy-themes)
 #+end_src

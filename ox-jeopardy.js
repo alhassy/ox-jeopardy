@@ -160,8 +160,10 @@ function cycleTheme() {
   applyTheme(CYCLE_THEMES[(idx + 1) % CYCLE_THEMES.length]);
 }
 
-/** On boot: restore whichever theme the user last chose, if any. */
+/** On boot: restore whichever theme the user last chose, if any; else show the starting theme's icon. */
 function loadTheme() {
+  const btn = document.getElementById("theme-toggle");
+  if (btn) btn.textContent = THEME_ICONS[current_theme] || "🎨";
   try {
     const saved = localStorage.getItem("jeopardy-theme-" + GAME_ID);
     if (saved && THEMES[saved]) {
