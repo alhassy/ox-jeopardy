@@ -499,7 +499,9 @@ function makeSandbox(opts) {
   const sandbox = Object.assign({}, DEFAULT_GLOBALS, {
     current_theme: opts.initialTheme !== undefined ? opts.initialTheme : 'dark',
     document:      makeDoc(elMap),
+    getComputedStyle: () => ({ fontSize: '32px' }),
     window: {
+      addEventListener() {},
       getSelection() { return { removeAllRanges() {}, addRange() {} }; }
     },
     localStorage: ls,
@@ -894,6 +896,22 @@ describe('showModal --- modal population and visibility', () => {
     sb.showModal(makeCell({ col: 0, points: '100' }));
     assert.ok(sb._continueBtn._focused);
   });
+});
+
+describe('fitModal --- a long clue shrinks until it fits', () => {
+
+  // Sets up a clue whose height is LINES times its font size, in a 600px tall modal; returns its final font size.
+  function fittedSize(lines) {
+    const inner = makeEl('div');
+    const px = () => parseFloat(inner.style.fontSize || '32');
+    inner.parentElement = { clientHeight: 600, get scrollHeight() { return Math.max(600, lines * px()); } };
+    makeSandbox({ '#question-modal .modal-inner': inner }).fitModal();
+    return px();
+  }
+
+  test('short text keeps the stylesheet size', () => assert.strictEqual(fittedSize(5), 32));
+  test('long text shrinks just enough',        () => assert.strictEqual(fittedSize(25), 24));
+  test('very long text stops at 16px',         () => assert.strictEqual(fittedSize(100), 16));
 });
 
 // ── Group 10: revealAnswer ────────────────────────────────────────────────────

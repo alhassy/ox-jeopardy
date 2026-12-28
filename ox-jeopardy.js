@@ -323,6 +323,25 @@ function currentPointValue() {
  * closed.                                                                         *
  */
 
+/** Smallest font size, in pixels, to which fitModal() shrinks a clue; beyond that, the modal scrolls. */
+const MIN_CLUE_FONT = 16;
+
+/** Shrink the open clue's font until its text fits the screen, if need be. */
+function fitModal() {
+  const inner = at("#question-modal .modal-inner");
+  const body = inner && inner.parentElement;
+  if (!body) return;
+  inner.style.fontSize = ""; // back to the stylesheet's size
+  let size = parseFloat(getComputedStyle(inner).fontSize);
+  while (body.scrollHeight > body.clientHeight && size > MIN_CLUE_FONT) {
+    size -= 1;
+    inner.style.fontSize = size + "px";
+  }
+  body.scrollTop = 0;
+}
+
+window.addEventListener("resize", () => modal_open && fitModal());
+
 /**
  * Open the modal for the given grid cell.
  *
@@ -379,6 +398,7 @@ function showModal(cell) {
     ansBtn.setAttribute("aria-label", _answerBtnOriginalAriaLabel);
   }
 
+  fitModal();
   at("#continue-button")?.focus();
 }
 
@@ -392,6 +412,7 @@ function revealAnswer() {
   const q = at("#question-modal .question");
   if (!q || q.style.display === "block") return;
   q.style.display = "block";
+  fitModal();
   answer_revealed = true;
   if (current_cell) {
     current_cell.classList.add("answered-card");
